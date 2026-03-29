@@ -1,0 +1,47 @@
+version: "3.9"
+
+services:
+  backend:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile
+    container_name: loginapp-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../../backend:/app
+    depends_on:
+      - postgres
+    environment:
+      - DATABASE_URL=postgresql://postgres:manager@postgres:5432/loginapp
+    command: ["bash", "/app/entrypoint.windows.sh"]
+
+  frontend:
+    build:
+      context: ../../frontend
+      dockerfile: Dockerfile.dev
+    container_name: loginapp-frontend
+    ports:
+      - "3000:5173"
+    volumes:
+      - ../../frontend:/app
+      - /app/node_modules
+    stdin_open: true
+    tty: true
+
+  postgres:
+    image: postgres:15
+    container_name: loginapp-db
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: manager
+      POSTGRES_DB: loginapp
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../../backend/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+
+volumes:
+  postgres_data:

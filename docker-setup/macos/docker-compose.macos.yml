@@ -1,0 +1,69 @@
+services:
+  # Database service
+  postgres:
+    image: postgres:15
+    container_name: loginapp_postgres
+    environment:
+      POSTGRES_DB: loginapp
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: manager
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../../backend/setup_postgres.sql:/docker-entrypoint-initdb.d/setup_postgres.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - loginapp-network
+
+  # Backend service (macOS optimized)
+  backend:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile
+    container_name: loginapp_backend_macos
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://postgres:manager@postgres:5432/loginapp
+      SECRET_KEY: your-super-secret-key-change-this-in-production-make-it-very-long-and-random
+      ENVIRONMENT: development
+      ALLOWED_ORIGINS: http://localhost:3000,http://localhost:5173,http://localhost:80,http://frontend
+    command: ["bash", "/app/entrypoint.macos.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ../../backend:/app
+      - ./entrypoint.macos.sh:/app/entrypoint.macos.sh:ro
+    networks:
+      - loginapp-network
+
+  # Frontend service
+  frontend:
+    build:
+      context: ../../frontend
+      dockerfile: Dockerfile.dev
+    container_name: loginapp_frontend
+    ports:
+      - "3000:5173"
+    environment:
+      VITE_API_BASE_URL: http://localhost:8000
+    depends_on:
+      - backend
+    volumes:
+      - ../../frontend:/app
+      - /app/node_modules
+    networks:
+      - loginapp-network
+
+volumes:
+  postgres_data:
+
+networks:
+  loginapp-network:
+    driver: bridge

@@ -1,0 +1,67 @@
+services:
+  # Database service
+  postgres:
+    image: postgres:15
+    container_name: loginapp_postgres
+    environment:
+      POSTGRES_DB: loginapp
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: manager
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../backend/setup_postgres.sql:/docker-entrypoint-initdb.d/setup_postgres.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - loginapp-network
+
+  # Backend service
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: loginapp_backend
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://postgres:manager@postgres:5432/loginapp
+      SECRET_KEY: your-super-secret-key-change-this-in-production-make-it-very-long-and-random
+      ENVIRONMENT: development
+      ALLOWED_ORIGINS: http://localhost:3000,http://localhost:5173,http://localhost:80,http://frontend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ../backend:/app
+    networks:
+      - loginapp-network
+
+  # Frontend service
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile.dev
+    container_name: loginapp_frontend
+    ports:
+      - "3000:5173"
+    environment:
+      VITE_API_BASE_URL: http://localhost:8000
+    volumes:
+      - ../frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+    networks:
+      - loginapp-network
+
+networks:
+  loginapp-network:
+    driver: bridge
+
+volumes:
+  postgres_data:

@@ -1,0 +1,33 @@
+FROM python:3.11-slim
+
+# Set working directory
+WORKDIR /app
+
+# Install system dependencies including dos2unix for line ending conversion
+RUN apt-get update && apt-get install -y \
+    postgresql-client \
+    dos2unix \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements first for better caching
+COPY requirements.txt .
+
+# Install Python dependencies
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application code
+COPY . .
+
+# Set environment variables
+ENV PYTHONPATH=/app
+ENV PYTHONUNBUFFERED=1
+
+# Copy and set up entrypoint script from backend folder
+COPY entrypoint.windows.sh /app/entrypoint.windows.sh
+RUN dos2unix /app/entrypoint.windows.sh && chmod +x /app/entrypoint.windows.sh
+
+# Expose port
+EXPOSE 8000
+
+# Use Windows-specific entrypoint script
+CMD ["bash", "/app/entrypoint.windows.sh"]
